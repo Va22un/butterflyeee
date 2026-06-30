@@ -1,4 +1,5 @@
 """Profile + Buddy routes."""
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from bson import ObjectId
 
@@ -8,6 +9,7 @@ from models import ProfileUpdate, BuddyRequestCreate
 from utils import normalize_handle, is_valid_handle, sorted_pair_members, now_iso
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["buddy"])
 
 
@@ -22,10 +24,27 @@ def _public_user(u: dict) -> dict:
 
 
 async def _find_user_by_identifier(db, identifier: str) -> dict | None:
-    raw = identifier.strip()
-    if raw.upper().startswith("BTF-"):
-        return await db.users.find_one({"buddy_id": raw.upper()})
+    # Aggressively clean the input: trim, strip BOM/zero-width chars, normalize case.
+    raw = (identifier or "").strip()
+    # Remove invisible/zero-width chars that often hitchhike on pasted text.
+    invisible = "\u200b\u200c\u200d\u2060\ufeff\u00a0"
+    for ch in invisible:
+        raw = raw.replace(ch, "")
+    raw = raw.strip()
+    if not raw:
+        return None
+    # Buddy ID lookup (case-insensitive store is always uppercase).
+    upper = raw.upper()
+    if upper.startswith("BTF-"):
+        # Try exact then case-insensitive (defensive).
+        u = await db.users.find_one({"buddy_id": upper})
+        if u:
+            return u
+        return await db.users.find_one({"buddy_id": {"$regex": f"^{upper}$", "$options": "i"}})
+    # Handle lookup.
     handle = normalize_handle(raw)
+    if not handle:
+        return None
     return await db.users.find_one({"handle": handle})
 
 
@@ -87,10 +106,15 @@ async def lookup_user(q: str, user: dict = Depends(get_current_user)):
 async def send_buddy_request(payload: BuddyRequestCreate, user: dict = Depends(get_current_user)):
     db = get_db()
     target = await _find_user_by_identifier(db, payload.identifier)
+    logger.info(
+        "[buddy-request] from_user=%s (buddy_id=%s) lookup=%r -> found=%s",
+        user["id"], user.get("buddy_id"), payload.identifier,
+        (str(target.get("_id")) + " buddy_id=" + str(target.get("buddy_id"))) if target else None,
+    )
     if not target:
         raise HTTPException(status_code=404, detail="No one with that handle or ID was found.")
     if str(target["_id"]) == user["id"]:
-        raise HTTPException(status_code=400, detail="You cannot connect with yourself.")
+        raise HTTPException(status_code=400, detail="That looks like your own Butterfly ID — try theirs instead.")
     # Already paired anywhere?
     my_pair = await _get_pair_for_user(db, user["id"])
     if my_pair:

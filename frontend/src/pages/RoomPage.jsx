@@ -457,11 +457,21 @@ function BucketRow({ entry, canEdit, onEdit, onDelete }) {
 }
 
 /* ===================== Editor ===================== */
+function isoToLocalInputValue(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function EntryEditor({ room, world, initial, onClose, onSave }) {
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
   const [mediaPath, setMediaPath] = useState(initial?.media_path || null);
-  const [publishAt, setPublishAt] = useState(initial?.publish_at || "");
+  // Keep the datetime input as a plain local string while typing.
+  // Convert to ISO only on submit so each keystroke doesn't trigger a UTC round-trip.
+  const [publishAtLocal, setPublishAtLocal] = useState(isoToLocalInputValue(initial?.publish_at));
   const [completed, setCompleted] = useState(Boolean(initial?.metadata?.completed));
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -496,13 +506,17 @@ function EntryEditor({ room, world, initial, onClose, onSave }) {
     if (busy) return;
     setBusy(true);
     const metadata = room.key === "bucket_list" ? { completed } : (initial?.metadata || {});
+    // Convert the local-time input string to a UTC ISO ONLY at submit time.
+    const publishAtIso = publishAtLocal
+      ? new Date(publishAtLocal).toISOString()
+      : null;
     const payload = {
       title: title.trim(),
       body: body.trim(),
       media_path: mediaPath,
       metadata,
-      status: publishAt ? "scheduled" : "published",
-      publish_at: publishAt || null,
+      status: publishAtIso ? "scheduled" : "published",
+      publish_at: publishAtIso,
     };
     onSave(payload).finally(() => setBusy(false));
   }
@@ -601,13 +615,24 @@ function EntryEditor({ room, world, initial, onClose, onSave }) {
           <input
             data-testid={ROOM.schedulePicker}
             type="datetime-local"
-            value={publishAt ? publishAt.slice(0,16) : ""}
-            onChange={(e) => setPublishAt(e.target.value ? new Date(e.target.value).toISOString() : "")}
+            value={publishAtLocal}
+            onChange={(e) => setPublishAtLocal(e.target.value)}
             className="bf-input w-full rounded-xl px-4 py-3 text-sm"
           />
-          <p className="text-[11px] text-[rgba(244,237,224,0.45)] mt-2">
-            Leave empty to publish now. Set a future date to seal it until then.
-          </p>
+          <div className="flex items-center justify-between mt-2">
+            <p className="text-[11px] text-[rgba(244,237,224,0.45)]">
+              Leave empty to publish now. Set a future date to seal it until then.
+            </p>
+            {publishAtLocal && (
+              <button
+                type="button"
+                onClick={() => setPublishAtLocal("")}
+                className="text-[11px] text-[rgba(232,196,184,0.7)] hover:text-[rgb(232,196,184)] transition-colors duration-500"
+              >
+                clear
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex gap-3 pt-2">

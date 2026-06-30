@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api, formatApiError } from "@/lib/api";
@@ -10,6 +10,16 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState(user?.display_name || "");
   const [handle, setHandle] = useState(user?.handle || "");
+  const [cursorOn, setCursorOn] = useState(
+    typeof window !== "undefined" && localStorage.getItem("butterfly-cursor") !== "off"
+  );
+
+  function toggleCursor(next) {
+    setCursorOn(next);
+    localStorage.setItem("butterfly-cursor", next ? "on" : "off");
+    window.dispatchEvent(new Event("butterfly-cursor-toggle"));
+    magic.whisper(next ? "The butterfly is following you." : "The cursor is quiet again.");
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -88,6 +98,28 @@ export default function SettingsPage() {
             {busy ? "Saving…" : "Save"}
           </button>
         </form>
+
+        <div className="bf-glass rounded-2xl p-6 mt-10">
+          <div className="bf-eyebrow mb-3">A small atmosphere</div>
+          <label className="flex items-center justify-between gap-4 cursor-pointer">
+            <div>
+              <div className="bf-display text-xl leading-tight">Glittery butterfly cursor</div>
+              <div className="text-xs text-[rgba(244,237,224,0.55)] mt-1">A small butterfly follows your cursor, with a soft glitter trail.</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={cursorOn}
+              data-testid="settings-cursor-toggle"
+              onClick={() => toggleCursor(!cursorOn)}
+              className={`relative w-11 h-6 rounded-full transition-colors duration-500 flex-shrink-0 ${cursorOn ? "bg-[rgba(232,196,184,0.65)]" : "bg-[rgba(244,237,224,0.15)]"}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-[rgb(244,237,224)] transition-transform duration-500 ${cursorOn ? "translate-x-5" : "translate-x-0"}`}
+              />
+            </button>
+          </label>
+        </div>
 
         {buddy?.buddy && (
           <div className="bf-glass rounded-2xl p-6 mt-10">

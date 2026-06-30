@@ -78,6 +78,8 @@ async def serve_file(path: str, token: str | None = Query(None)):
         raise HTTPException(status_code=404, detail="File not found")
     try:
         data, content_type = get_object(path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="File not found")
     except Exception as e:
         logger.error(f"Storage fetch failed for {path}: {e}")
         raise HTTPException(status_code=502, detail="Could not load the file.")

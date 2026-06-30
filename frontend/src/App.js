@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner";
 import "@/App.css";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import AppShell from "@/components/atmosphere/AppShell";
+import ButterflyCursor from "@/components/atmosphere/ButterflyCursor";
 import AuthPage from "@/pages/AuthPage";
 import OnboardingPage from "@/pages/OnboardingPage";
 import ConnectPage from "@/pages/ConnectPage";
@@ -69,6 +70,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ButterflyCursor />
         <AppRoutes />
         <Toaster theme="dark" toastOptions={{ unstyled: false }} />
       </BrowserRouter>

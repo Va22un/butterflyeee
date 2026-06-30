@@ -287,3 +287,65 @@
     border-bottom-color: rgba(232, 196, 184, 0.55);
 }
 .bf-world-tab:hover { color: rgba(244, 237, 224, 0.85); }
+
+/* ================== Glittery butterfly cursor ================== */
+.bf-cursor-butterfly {
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    will-change: transform;
+    filter: drop-shadow(0 0 8px rgba(232, 196, 184, 0.45));
+}
+.bf-cursor-wings {
+    transform-origin: 14px 13px;
+    animation: bf-cursor-flutter 280ms ease-in-out infinite;
+}
+@keyframes bf-cursor-flutter {
+    0%, 100% { transform: scaleX(1); }
+    50%      { transform: scaleX(0.55); }
+}
+
+.bf-sparkle-root {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9998;
+}
+.bf-sparkle {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(255, 240, 220, 0.95) 0%, rgba(232, 196, 184, 0.7) 40%, transparent 70%);
+    box-shadow: 0 0 8px rgba(232, 196, 184, 0.5);
+    transform: translate(-50%, -50%);
+    animation: bf-sparkle-out 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes bf-sparkle-out {
+    0%   { opacity: 0.9; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+    100% { opacity: 0;   transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2) rotate(var(--rot)); }
+}
+
+/* Hide native cursor (and replace with a tiny dot) when butterfly is on, but keep text I-beams in inputs/textareas */
+html.bf-cursor-on,
+html.bf-cursor-on button,
+html.bf-cursor-on a {
+    cursor: none;
+}
+html.bf-cursor-on input,
+html.bf-cursor-on textarea,
+html.bf-cursor-on [contenteditable="true"] {
+    cursor: text;
+}
+html.bf-cursor-on select,
+html.bf-cursor-on [role="button"] {
+    cursor: none;
+}
+@media (pointer: coarse) {
+    .bf-cursor-butterfly, .bf-sparkle-root { display: none !important; }
+    html.bf-cursor-on, html.bf-cursor-on button, html.bf-cursor-on a { cursor: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bf-cursor-wings { animation: none; }
+    .bf-sparkle { animation-duration: 600ms; }
+}

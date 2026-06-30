@@ -1,56 +1,77 @@
-import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+import AppShell from "@/components/atmosphere/AppShell";
+import AuthPage from "@/pages/AuthPage";
+import OnboardingPage from "@/pages/OnboardingPage";
+import ConnectPage from "@/pages/ConnectPage";
+import HomePage from "@/pages/HomePage";
+import RoomPage from "@/pages/RoomPage";
+import SettingsPage from "@/pages/SettingsPage";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
+function Loading() {
   return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
-
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="bf-script text-2xl text-[rgba(244,237,224,0.5)]">opening quietly…</div>
     </div>
   );
 }
 
-export default App;
+function RequireAuth({ children }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (user === undefined) return <Loading/>;
+  if (user === null) return <Navigate to="/auth/login" replace state={{ from: location }}/>;
+  if (!user.onboarded && location.pathname !== "/onboarding") {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return children;
+}
+
+function RedirectIfAuthed({ children }) {
+  const { user } = useAuth();
+  if (user === undefined) return <Loading/>;
+  if (user) return <Navigate to={user.onboarded ? "/" : "/onboarding"} replace />;
+  return children;
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      {/* Auth */}
+      <Route path="/auth/login"    element={<RedirectIfAuthed><AuthPage mode="login"/></RedirectIfAuthed>} />
+      <Route path="/auth/register" element={<RedirectIfAuthed><AuthPage mode="register"/></RedirectIfAuthed>} />
+
+      {/* Onboarding & Connect — auth required, no AppShell */}
+      <Route path="/onboarding" element={<RequireAuth><OnboardingPage/></RequireAuth>} />
+      <Route path="/connect"    element={<RequireAuth><ConnectPage/></RequireAuth>} />
+
+      {/* App — uses AppShell */}
+      <Route element={<RequireAuth><AppShell/></RequireAuth>}>
+        <Route index element={<HomePage world="my"/>} />
+        <Route path="/my"               element={<HomePage world="my"/>} />
+        <Route path="/my/:roomKey"      element={<RoomPage world="my"/>} />
+        <Route path="/buddy"            element={<HomePage world="buddy"/>} />
+        <Route path="/buddy/:roomKey"   element={<RoomPage world="buddy"/>} />
+        <Route path="/our"              element={<HomePage world="our"/>} />
+        <Route path="/our/:roomKey"     element={<RoomPage world="our"/>} />
+        <Route path="/settings"         element={<SettingsPage/>} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+        <Toaster theme="dark" toastOptions={{ unstyled: false }} />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
